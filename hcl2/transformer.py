@@ -11,8 +11,12 @@ from lark.visitors import v_args, Discard
 if TYPE_CHECKING:
     from lark.tree import Meta
 
-HEREDOC_PATTERN = re.compile(r"<<([a-zA-Z][a-zA-Z0-9._-]+)\n(([^\n]|\n)*)\n\s*\1", re.S)
-HEREDOC_TRIM_PATTERN = re.compile(r"<<-([a-zA-Z][a-zA-Z0-9._-]+)\n(([^\n]|\n)*)\n\s*\1", re.S)
+HEREDOC_PATTERN = re.compile(
+    r"<<([a-zA-Z_][a-zA-Z0-9._-]*)\n(?:(.*?)\n)??[ \t]*\1(?![a-zA-Z0-9._-])", re.S
+)
+HEREDOC_TRIM_PATTERN = re.compile(
+    r"<<-([a-zA-Z_][a-zA-Z0-9._-]*)\n(?:(.*?)\n)??[ \t]*\1(?![a-zA-Z0-9._-])", re.S
+)
 
 START_LINE = "__start_line__"
 END_LINE = "__end_line__"
@@ -209,7 +213,8 @@ class DictTransformer(Transformer[Token, "dict[str, list[dict[str, Any]]]"]):
         match = HEREDOC_PATTERN.match(str(args[0]))
         if not match:
             raise RuntimeError(f"Invalid Heredoc token: {args[0]}")
-        return Heredoc(f'"{match.group(2)}"')
+        # group 2 is unset when the heredoc has no body at all
+        return Heredoc(f'"{match.group(2) or ""}"')
 
     def heredoc_template_trim(self, args: list) -> str:
         # See https://github.com/hashicorp/hcl2/blob/master/hcl/hclsyntax/spec.md#template-expressions
@@ -220,7 +225,7 @@ class DictTransformer(Transformer[Token, "dict[str, list[dict[str, Any]]]"]):
         if not match:
             raise RuntimeError(f"Invalid Heredoc token: {args[0]}")
 
-        text = match.group(2)
+        text = match.group(2) or ""
         lines = text.split("\n")
 
         # calculate the min number of leading spaces in each line

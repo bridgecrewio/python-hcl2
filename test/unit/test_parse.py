@@ -146,3 +146,44 @@ class TestParse(TestCase):
 
         self.assertEqual(result['locals'][0]['s39'], ['value-39'])
         self.assertLess(elapsed, 5)
+
+    def test_parse_heredoc_marker(self):
+        """A heredoc marker is an identifier, so one character and a leading underscore are both fine"""
+        cases = [
+            ('<<E\nhello\nE', 'hello'),
+            ('<<-E\n  hello\n  E', 'hello'),
+            ('<<_EOF\nhello\n_EOF', 'hello'),
+            ('<<-_EOF\n  hello\n  _EOF', 'hello'),
+            ('<<EOF\nhello\nEOF', 'hello'),
+        ]
+
+        for literal, expected in cases:
+            with self.subTest(literal=literal):
+                result = hcl2.loads(f'v = {literal}\n')
+                self.assertEqual(result['v'], [expected])
+
+    def test_parse_heredoc_short_body(self):
+        """A heredoc body may be empty or a single blank line"""
+        cases = [
+            ('<<EOF\nEOF', ''),
+            ('<<-EOF\n  EOF', ''),
+            ('<<EOF\n\nEOF', ''),
+            ('<<EOF\n\n\nEOF', '\n'),
+        ]
+
+        for literal, expected in cases:
+            with self.subTest(literal=literal):
+                result = hcl2.loads(f'v = {literal}\n')
+                self.assertEqual(result['v'], [expected])
+
+    def test_parse_heredoc_marker_owns_its_line(self):
+        """A body line that merely starts with the marker does not close the heredoc"""
+        result = hcl2.loads('v = <<EOF\nabc\nEOFX\nreal\nEOF\n')
+        self.assertEqual(result['v'], ['abc\nEOFX\nreal'])
+
+    def test_parse_empty_heredoc_ends_at_first(self):
+        """An empty heredoc ends at the first closing marker, not a later one"""
+        result = hcl2.loads('locals {\n  a = <<EOF\nEOF\n  b = <<EOF\nEOF\n  c = "after"\n}\n')
+        self.assertEqual(result['locals'][0]['a'], [''])
+        self.assertEqual(result['locals'][0]['b'], [''])
+        self.assertEqual(result['locals'][0]['c'], ['after'])
