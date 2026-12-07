@@ -1,0 +1,29 @@
+{
+  "locals": [
+    {
+      "single_char_marker": [
+        "hello"
+      ],
+      "underscore_marker": [
+        "hello"
+      ],
+      "empty_body": [
+        ""
+      ],
+      "blank_body": [
+        ""
+      ],
+      "marker_prefix_in_body": [
+        "abc\nEOFX\nreal"
+      ],
+      "trim_single_char": [
+        "hello"
+      ],
+      "trim_empty_body": [
+        ""
+      ],
+      "__start_line__": 1,
+      "__end_line__": 23
+    }
+  ]
+}
