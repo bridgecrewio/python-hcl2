@@ -146,3 +146,37 @@ class TestParse(TestCase):
 
         self.assertEqual(result['locals'][0]['s39'], ['value-39'])
         self.assertLess(elapsed, 5)
+
+    def test_parse_directive_quoted_string(self):
+        """A quoted string inside a "%{" directive does not terminate the string literal"""
+        cases = [
+            ('"%{if var.env == "prod"}live%{endif}"',
+             '${"%{if var.env == "prod"}live%{endif}"}'),
+            ('"%{if var.env == "prod"}live%{else}test%{endif}"',
+             '${"%{if var.env == "prod"}live%{else}test%{endif}"}'),
+            ('"%{if contains(var.names, "admin")}yes%{endif}"',
+             '${"%{if contains(var.names, "admin")}yes%{endif}"}'),
+            ('"%{for s in split(",", var.csv)}${s}%{endfor}"',
+             '${"%{for s in split(",", var.csv)}${s}%{endfor}"}'),
+            ('"%{~if var.env == "prod"~}live%{~endif~}"',
+             '${"%{~if var.env == "prod"~}live%{~endif~}"}'),
+        ]
+
+        for literal, expected in cases:
+            with self.subTest(literal=literal):
+                result = hcl2.loads(f'v = {literal}\n')
+                self.assertEqual(result['v'], [expected])
+
+    def test_parse_directive_plain_unchanged(self):
+        """Directives with no quoted string keep parsing to their literal text"""
+        cases = [
+            ('"%{if var.flag}on%{endif}"', '%{if var.flag}on%{endif}'),
+            ('"%%{if}"', '%%{if}'),
+            ('"%{"', '%{'),
+            ('"100%"', '100%'),
+        ]
+
+        for literal, expected in cases:
+            with self.subTest(literal=literal):
+                result = hcl2.loads(f'v = {literal}\n')
+                self.assertEqual(result['v'], [expected])
